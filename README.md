@@ -65,29 +65,34 @@ Tùy chọn (chạy `.\start-class.ps1` từ PowerShell): `-Port 8090`, `-MaxRun
 | Binary Search | `binary_search(arr, target)` | `int binarySearch(arr, int target)` |
 `arr` là `vector<int>&` trong C++ và `int[]` trong Java. Hàm sắp xếp làm việc tại chỗ trên `arr` (Merge Sort và Quick Sort được gọi với `0` và `n - 1`); hàm tìm kiếm trả về index hoặc `-1`. Chữ ký đầy đủ nằm trong `src/data/algorithmSpecs.js`. Số dòng trong editor và trong thông báo lỗi đều bắt đầu từ 0.
 
-### Data Structures: project Singly Linked List
+Sort / Search cũng có chế độ **Auto** (bật sẵn) giống sandbox: mỗi lần nhấn Enter, hàm đang viết tự chạy lại trên mảng hiện tại và hình nhảy tới lần cuối dòng vừa viết được thực thi; đổi mảng / giá trị cần tìm cũng tự chạy lại; khi code viết dở bị lỗi cú pháp, hình của lần chạy trước được giữ lại.
 
-IDE hiện một project hoàn chỉnh; 9 thao tác dùng chung một bộ file, chọn thao tác nào thì IDE mở file sinh viên viết và nhảy tới phương thức đó. Các file còn lại chỉ đọc, để tham khảo.
+### Data Structures: sandbox Singly / Doubly / Circular Linked List
 
-| Ngôn ngữ | File sinh viên viết | File chỉ đọc |
-|---|---|---|
-| Python | `main.py` — phần `class SLL` | `class Node` (đầu file) và `main()` (cuối file) trong cùng `main.py` |
-| C++ | `SLL.cpp` | `SLL.h`, `Node.h`, `Node.cpp`, `main.cpp` |
-| Java | `SLL.java` | `Node.java`, `Main.java` |
+Data Structures (Singly, Doubly và Circular Linked List) không chia thành từng thao tác mà mỗi cấu trúc là một **sandbox**: sinh viên tự viết cả chương trình trong một file (`main.py` / `main.cpp` / `Main.java`) — class `Node`, class danh sách, các hàm `insert_at_head()`... và tự gọi chúng trong `main`. Mỗi lần chạy, server theo dõi chương trình từ đầu tới cuối và ghi lại sau từng dòng:
 
-Mỗi thao tác là một phương thức của `SLL`, thay đổi `head` tại chỗ:
+- dòng vừa chạy xong (tô trong editor);
+- **bộ nhớ**: mọi object đi tới được từ các biến (node vẽ thành ô `[val | next]` hoặc `[prev | val | next]`, mũi tên theo con trỏ; mũi tên `tail`, node cuối của danh sách vòng trỏ về head và node tự trỏ vào chính nó đi vòng phía dưới hàng; object mới tạo, liên kết vừa đổi và node đang được biến cục bộ trỏ tới được tô màu riêng);
+- **call stack**: các hàm đang chạy, biến của từng hàm, giá trị `return`;
+- output đã in tới bước đó.
 
-| Thao tác | Python | C++ / Java |
-|---|---|---|
-| Insert at Head / Tail | `insert_at_head(self, val)` / `insert_at_tail(self, val)` | `insertAtHead(int val)` / `insertAtTail(int val)` |
-| Insert at Position | `insert_at_position(self, pos, val)` | `insertAtPosition(int pos, int val)` |
-| Delete at Head / Tail | `delete_at_head(self)` / `delete_at_tail(self)` | `deleteAtHead()` / `deleteAtTail()` |
-| Delete at Position | `delete_at_position(self, pos)` | `deleteAtPosition(int pos)` |
-| Delete by Value | `delete_by_value(self, val)` | `deleteByValue(int val)` |
-| Reverse | `reverse(self)` | `reverse()` |
-| Traversal | `traverse(self)` | `traverse()` |
+Hai cách chạy: bấm **Run** (phát lại từ bước đầu), hoặc bật **Auto** — mỗi lần nhấn Enter (số dòng thay đổi), chương trình tự chạy lại và hình nhảy tới lần cuối dòng vừa viết được thực thi; bấm chuột vào một dòng đã chạy cũng hiện lại thời điểm đó. Khi code đang viết dở bị lỗi cú pháp, hình của lần chạy thành công trước được giữ lại.
 
-`main` được sinh theo danh sách / vị trí / giá trị đang nhập và đúng với những gì server chạy: dựng danh sách, gọi phương thức đang chọn, rồi chấm danh sách đi từ `head`. Vị trí `pos` tính từ 0; vị trí vượt quá độ dài danh sách thì giữ nguyên danh sách. Delete by Value xóa node đầu tiên có giá trị bằng `val`. Traversal in giá trị các node theo thứ tự (định dạng tùy ý, vd. `3 -> 1 -> 4`); chỉ các số nguyên trong output được dùng để chấm. Nội dung các file nằm trong `src/data/projects/singlyLinkedList.js` (dùng chung cho giao diện và server).
+| Ngôn ngữ | Yêu cầu |
+|---|---|
+| Python | Chạy cả file như `__main__` (nên có `if __name__ == "__main__": main()`) |
+| C++ | Có hàm `main` trong `main.cpp`; cần gdb trên server (Docker image đã có sẵn) |
+| Java | Có `public class Main` với `public static void main(String[] args)`; các class khác viết cùng file |
+
+Hai ô **head** / **tail** trên thanh công cụ của IDE chọn con trỏ của class danh sách; code mẫu đổi theo. Singly có head hoặc head + tail (chỉ có tail thì không đi tới được các node phía trước). Doubly và Circular có thêm kiểu chỉ có tail (Doubly đi ngược bằng `prev`, Circular lấy node đầu là `tail.next`). Mặc định: Singly và Circular chỉ có head, Doubly có cả hai. Các biến thể nằm trong `src/data/pointerTemplates.js`.
+
+Giới hạn mỗi lượt chạy: 2000 bước, 15 giây. Code mẫu (khung trống + một ví dụ cho mỗi cấu trúc) nằm trong `src/data/sandboxTemplates.js`; IDE mở sẵn khung trống. Trong editor, nhấn **Shift+Space** (hoặc Ctrl+Space) để gợi ý tên biến / hàm / field.
+
+**Chạy tới con trỏ:** nhấn **Ctrl+Enter** (hoặc nút **Tới con trỏ** trên thanh công cụ) để chạy ngay và hiện bước của dòng con trỏ đang đứng, không cần xuống dòng. Nếu đang chọn một vùng nhiều dòng thì hiện trạng thái sau khi vùng code đó chạy xong (lần cuối). Dùng được ở cả sandbox lẫn Sort / Search.
+
+### Recursion: sandbox đệ quy
+
+Mục **Algorithms → Recursions** là một sandbox như trên, nhưng bên trái vẽ **cây đệ quy**: mỗi lời gọi hàm là một hộp `tên(đối số)`, lời gọi con ở tầng dưới. Lời gọi đang chạy tô vàng, các lời gọi đang chờ con trả về có viền xanh, lời gọi đã xong tô xanh lá kèm giá trị trả về. Cây được dựng ở client từ call stack của từng step (`src/components/RecursionTree.jsx`), không cần tracer ghi thêm. Code mẫu: khung trống, giai thừa, Fibonacci, Tháp Hà Nội (`src/data/recursionTemplates.js`).
 
 ## Scripts
 
@@ -102,13 +107,16 @@ Mỗi thao tác là một phương thức của `SLL`, thay đổi `head` tại 
 
 - `src/data/codeTemplates.js` — code đáp án theo từng dòng và bảng `codeLines` (thao tác -> số dòng)
 - `src/data/algorithmSpecs.js` — tên hàm, chữ ký và cách gọi của từng thuật toán (dùng chung với server)
-- `src/data/projects/singlyLinkedList.js` — các file của project Singly Linked List (dùng chung với server)
+- `src/data/sandboxTemplates.js` — code mẫu của các sandbox Singly / Doubly / Circular Linked List
+- `src/data/pointerTemplates.js` — các biến thể theo con trỏ head / tail của code mẫu danh sách liên kết
+- `src/data/recursionTemplates.js` — code mẫu của sandbox Recursion
 - `src/algorithms/` — sinh `steps` cho code đáp án; `index.js` là danh sách thuật toán trên menu
-- `src/components/` — `LinkedListArea` (node + mũi tên next, SVG), `ArrayNodes` (mảng dạng node, kèm biến chỉ số), `SortArea`, `SearchArea`, `VariablesPanel`, `IDEPanel` (CodeMirror), `RunConsole`, `AlgorithmMenu`
-- `src/visualizers/` — `AlgorithmVisualizer` (khung chung), `SortingVisualizer`, `SearchingVisualizer`, `LinkedListVisualizer`
-- `src/api/runCode.js` — gọi API chạy code
+- `src/components/` — `HeapView` (object / node + mũi tên con trỏ, SVG), `RecursionTree` (cây đệ quy, SVG), `liveRun.js` (chế độ Auto), `CallStackPanel`, `ArrayNodes` (mảng dạng node, kèm biến chỉ số), `SortArea`, `SearchArea`, `VariablesPanel`, `IDEPanel` (CodeMirror), `RunConsole`, `AlgorithmMenu`
+- `src/visualizers/` — `AlgorithmVisualizer` (khung chung), `SortingVisualizer`, `SearchingVisualizer`, `SandboxVisualizer` (sandbox cấu trúc dữ liệu)
+- `src/api/runCode.js`, `src/api/runSandbox.js` — gọi API chạy code (`/api/run`, `/api/sandbox`)
 - `server/runner.js` — biên dịch, chạy và chuyển trace thành `steps`
-- `server/harness/` — phần theo dõi thực thi cho từng ngôn ngữ (project SLL: `cpp_sll_main.cpp` + gdb đi từng dòng trong `SLL.cpp`; Java: `MainSll.java`)
+- `server/sandbox.js` — chạy chương trình sandbox và chuẩn hóa trace
+- `server/harness/` — phần theo dõi thực thi cho từng ngôn ngữ (sandbox: `python_sandbox.py`, `SandboxTracer.java` + `SandboxBoot.java`, `cpp_sandbox.py` + `sandbox_io.cpp`)
 - `server/selftest.js` — tự kiểm tra: chạy mọi code đáp án và thử các giới hạn của sandbox
 - `Dockerfile` — image có sẵn Python, g++, gdb, JDK và sandbox (dùng cho `start-class` và GitHub Actions)
 

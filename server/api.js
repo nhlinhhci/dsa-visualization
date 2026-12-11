@@ -1,4 +1,5 @@
 import { getAvailableLanguages, runCode } from './runner.js'
+import { runSandbox } from './sandbox.js'
 
 const MAX_BODY_LENGTH = 100000
 
@@ -36,6 +37,8 @@ export async function handleApi(req, res) {
       sendJson(res, 200, { languages: await getAvailableLanguages() })
     } else if (pathname === '/api/run' && req.method === 'POST') {
       sendJson(res, 200, await runCode(await readJson(req)))
+    } else if (pathname === '/api/sandbox' && req.method === 'POST') {
+      sendJson(res, 200, await runSandbox(await readJson(req)))
     } else {
       sendJson(res, 404, { message: 'Not found' })
     }

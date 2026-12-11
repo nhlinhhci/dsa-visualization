@@ -21,8 +21,21 @@ function AlgorithmItem({ algorithm, selectedId, onSelect }) {
   )
 }
 
-// Gom các thuật toán của một mục theo `group`: thuật toán không có group đứng riêng,
-// thuật toán cùng group (vd. "Singly Linked List") gom vào một mục con.
+// Các dòng trong danh sách xổ xuống của một mục lớn:
+//   - mục có `subcategories` (vd. Algorithms): mỗi mục con (Sort / Search / Recursions) là một dòng, xổ sang
+//     phải các thuật toán của nó;
+//   - mục khác: thuật toán không có `group` đứng riêng, thuật toán cùng group gom vào một mục con.
+function menuEntries(category, algorithms) {
+  if (category.subcategories) {
+    return category.subcategories.map((sub) => ({
+      key: sub.id,
+      group: sub.label,
+      algorithms: algorithms.filter((algorithm) => algorithm.category === sub.id),
+    }))
+  }
+  return groupAlgorithms(algorithms.filter((algorithm) => algorithm.category === category.id))
+}
+
 function groupAlgorithms(algorithms) {
   const entries = []
   for (const algorithm of algorithms) {
@@ -32,22 +45,21 @@ function groupAlgorithms(algorithms) {
     }
     const existing = entries.find((entry) => entry.group === algorithm.group)
     if (existing) existing.algorithms.push(algorithm)
-    else entries.push({ group: algorithm.group, algorithms: [algorithm] })
+    else entries.push({ key: algorithm.group, group: algorithm.group, algorithms: [algorithm] })
   }
   return entries
 }
 
-// Thanh menu: mỗi nhóm thuật toán là một mục, đưa chuột vào (hoặc focus bằng bàn phím) thì xổ ra danh sách.
-// Mục con (vd. "Singly Linked List") lại xổ sang phải danh sách các hàm của nó khi đưa chuột vào.
+// Thanh menu: mỗi mục lớn (Algorithms, Data Structures), đưa chuột vào (hoặc focus bằng bàn phím) thì xổ ra
+// danh sách. Mục con (vd. "Sort Algorithms") lại xổ sang phải danh sách thuật toán của nó khi đưa chuột vào.
 function AlgorithmMenu({ categories, algorithms, selectedId, onSelect }) {
-  const selected = algorithms.find((algorithm) => algorithm.id === selectedId)
-
   return (
-    <nav className="flex flex-wrap items-center gap-2" aria-label="Chọn thuật toán">
+    // z-30: menu xổ xuống phải nằm trên thanh điều khiển dính (z-20) của sandbox.
+    <nav className="relative z-30 flex flex-wrap items-center gap-2" aria-label="Chọn thuật toán">
       {categories.map((category) => {
-        const isActive = selected?.category === category.id
-        const entries = groupAlgorithms(
-          algorithms.filter((algorithm) => algorithm.category === category.id),
+        const entries = menuEntries(category, algorithms)
+        const isActive = entries.some((entry) =>
+          entry.algorithm ? entry.algorithm.id === selectedId : entry.algorithms.some((item) => item.id === selectedId),
         )
         return (
           <div key={category.id} className="group relative">
@@ -77,12 +89,12 @@ function AlgorithmMenu({ categories, algorithms, selectedId, onSelect }) {
                       />
                     </li>
                   ) : (
-                    <li key={entry.group} className="group/sub relative">
+                    <li key={entry.key} className="group/sub relative">
                       <button
                         type="button"
                         aria-haspopup="true"
                         className={`flex w-full items-center justify-between gap-4 px-4 py-2 text-left text-sm whitespace-nowrap transition-colors group-hover/sub:bg-slate-700 ${
-                          selected?.group === entry.group
+                          entry.algorithms.some((item) => item.id === selectedId)
                             ? 'font-semibold text-emerald-300'
                             : 'text-slate-200'
                         }`}

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { algorithmCategories, algorithms } from './algorithms/index.js'
 import AlgorithmMenu from './components/AlgorithmMenu.jsx'
 import { codeKeyOf, getStarterCode } from './data/algorithmSpecs.js'
-import LinkedListVisualizer from './visualizers/LinkedListVisualizer.jsx'
+import { defaultSandboxCode, getPointerDefault, getSandboxTemplates } from './data/sandboxTemplates.js'
+import SandboxVisualizer from './visualizers/SandboxVisualizer.jsx'
 import SearchingVisualizer from './visualizers/SearchingVisualizer.jsx'
 import SortingVisualizer from './visualizers/SortingVisualizer.jsx'
 
@@ -13,14 +14,23 @@ function App() {
   // Linked List, dùng chung một bộ file) và ngôn ngữ; chưa viết gì thì là khuôn hàm trống.
   // Chỉ giữ trong state: tải lại trang là IDE về lại khuôn hàm để sinh viên tự viết lại từ đầu.
   const [userCode, setUserCode] = useState({})
+  // Code của sandbox cấu trúc dữ liệu, theo từng cấu trúc và ngôn ngữ (giữ lại khi chuyển qua lại menu).
+  const [sandboxCode, setSandboxCode] = useState({})
 
   const algorithm = algorithms.find((item) => item.id === selectedId)
-  const codeKey = codeKeyOf(selectedId)
+  const codeKey = algorithm.sandbox ? null : codeKeyOf(selectedId)
   const Visualizer = {
     sort: SortingVisualizer,
     search: SearchingVisualizer,
-    dataStructure: LinkedListVisualizer,
   }[algorithm.category]
+  const currentSandboxCode = sandboxCode[selectedId] ?? defaultSandboxCode(selectedId)
+
+  const handleSandboxCodeChange = (codeLanguage, value) => {
+    setSandboxCode((current) => ({
+      ...current,
+      [selectedId]: { ...(current[selectedId] ?? defaultSandboxCode(selectedId)), [codeLanguage]: value },
+    }))
+  }
 
   const handleUserCodeChange = (codeLanguage, value) => {
     setUserCode((current) => ({
@@ -42,14 +52,28 @@ function App() {
       </div>
 
       {/* key: đổi thuật toán thì tạo lại mảng và trạng thái phát từ đầu. */}
-      <Visualizer
-        key={algorithm.id}
-        algorithm={algorithm}
-        language={language}
-        setLanguage={setLanguage}
-        userCode={userCode[codeKey] ?? getStarterCode(selectedId)}
-        onUserCodeChange={handleUserCodeChange}
-      />
+      {algorithm.sandbox ? (
+        <SandboxVisualizer
+          key={algorithm.id}
+          title={algorithm.name}
+          view={algorithm.view}
+          templates={getSandboxTemplates(algorithm.id)}
+          pointerDefault={getPointerDefault(algorithm.id)}
+          language={language}
+          setLanguage={setLanguage}
+          code={currentSandboxCode[language]}
+          onCodeChange={handleSandboxCodeChange}
+        />
+      ) : (
+        <Visualizer
+          key={algorithm.id}
+          algorithm={algorithm}
+          language={language}
+          setLanguage={setLanguage}
+          userCode={userCode[codeKey] ?? getStarterCode(selectedId)}
+          onUserCodeChange={handleUserCodeChange}
+        />
+      )}
     </div>
   )
 }

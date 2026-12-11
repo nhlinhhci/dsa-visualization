@@ -3,16 +3,21 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Eye,
   HardDrive,
   Loader2,
   Pause,
   Play,
   Shuffle,
+  Sparkles,
+  TextCursorInput,
 } from 'lucide-react'
 import { runCode } from '../api/runCode.js'
 import CustomArrayInput from '../components/CustomArrayInput.jsx'
 import IDEPanel from '../components/IDEPanel.jsx'
+import { AUTO_RUN_DELAY, lastStepAtLine, notRunYetNotice, stepForSelection } from '../components/liveRun.js'
 import RunConsole from '../components/RunConsole.jsx'
+import ToggleChip from '../components/ToggleChip.jsx'
 import VariablesPanel from '../components/VariablesPanel.jsx'
 import { codeTemplates } from '../data/codeTemplates.js'
 
@@ -41,10 +46,6 @@ const buttonClass =
 //   renderArea(step, input)           -> phần trực quan hóa bên trái
 //   InputControls?                    -> component { input, onChange } cho ô nhập thêm trên thanh điều khiển
 //   getIdleStep?(input, language)     -> step hiển thị khi chưa chạy code (mặc định: mảng ban đầu)
-//   getProject?({ language, userText, input, showResult })
-//                                     -> IDE dạng project nhiều file (xem LinkedListVisualizer):
-//                                        { files, workFile, protectedRange, runCode, extractSll,
-//                                          focusLine, answerLineOffset }
 //   inputLabels?                      -> { random, custom, maxLength, allowEmpty } cho hai nút tạo dữ liệu
 // renderArea nhận thêm step liền trước (để tô những gì vừa thay đổi).
 //   getVerdict(input, run)            -> { isCorrect, success, failure: [dòng...] }
@@ -65,10 +66,28 @@ function AlgorithmVisualizer({
   const [optimized, setOptimized] = useState(false)
   const [showResult, setShowResult] = useState(false)
   const [run, setRun] = useState(IDLE_RUN)
-  // Tab đang mở trong IDE dạng project; null = file sinh viên viết code.
-  const [openedFile, setOpenedFile] = useState(null)
   // Tăng mỗi khi kết quả đang chờ không còn hợp lệ (đổi code, đổi mảng...) để bỏ qua response cũ.
   const runIdRef = useRef(0)
+  // Chế độ Auto: tự chạy lại mỗi khi xuống dòng và hiện bước của dòng vừa viết. Trong lúc chạy lại vẫn giữ
+  // hình của lần chạy trước (không xóa rồi vẽ lại) để màn hình không giật.
+  const [autoMode, setAutoMode] = useState(true)
+  const [isPending, setIsPending] = useState(false)
+  const [isStale, setIsStale] = useState(false)
+  // Thông báo khi dòng đang viết chưa được chạy tới.
+  const [notice, setNotice] = useState(null)
+  const cursorRef = useRef({ line: 0, doc: null, selection: { from: 0, to: 0 } })
+  const autoTimerRef = useRef(null)
+  useEffect(() => () => clearTimeout(autoTimerRef.current), [])
+  // Chiều cao thanh điều khiển (dính ở đầu màn hình); khung trực quan dính ngay bên dưới nó.
+  const headerRef = useRef(null)
+  const [headerHeight, setHeaderHeight] = useState(0)
+  useEffect(() => {
+    const element = headerRef.current
+    if (!element) return undefined
+    const observer = new ResizeObserver(() => setHeaderHeight(element.offsetHeight))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
 
   const hasOptimized = Boolean(algorithm.optimizedComplexity)
   const { InputControls } = mode
@@ -99,18 +118,9 @@ function AlgorithmVisualizer({
   const steps = showResult ? answerSteps : userSteps
   const templateKey = optimized ? `${algorithm.id}Optimized` : algorithm.id
   const complexity = optimized ? algorithm.optimizedComplexity : algorithm.complexity
-  const project = useMemo(
-    () => mode.getProject?.({ language, userText: userCode[language], input, showResult }),
-    [mode, language, userCode, input, showResult],
-  )
   const code = useMemo(
-    () =>
-      project
-        ? null
-        : showResult
-          ? codeTemplates[templateKey][language]
-          : userCode[language].split('\n'),
-    [project, showResult, templateKey, language, userCode],
+    () => (showResult ? codeTemplates[templateKey][language] : userCode[language].split('\n')),
+    [showResult, templateKey, language, userCode],
   )
 
   const lastStepIndex = steps.length - 1
@@ -122,15 +132,11 @@ function AlgorithmVisualizer({
   const previousVarStepIndex = steps.findLastIndex(
     (item, index) => index < varStepIndex && item.vars,
   )
-  // Code đáp án của project: số dòng trong step tính từ phương thức, cộng thêm vị trí của nó trong file.
-  const currentLine =
-    showResult && project && step.lineHighlighted !== null
-      ? step.lineHighlighted + project.answerLineOffset
-      : step.lineHighlighted
+  const currentLine = step.lineHighlighted
   const isAtEnd = currentStepIndex >= lastStepIndex
   // Tới bước cuối thì coi như đã dừng, không cần setState thêm trong effect.
   const isAutoPlaying = isPlaying && !isAtEnd
-  const isRunning = run.status === 'running'
+  const isRunning = run.status === 'running' || isPending
 
   useEffect(() => {
     if (!isAutoPlaying) return
@@ -144,7 +150,11 @@ function AlgorithmVisualizer({
   // Dừng phát, về bước đầu và bỏ kết quả chạy cũ: dùng khi dữ liệu hoặc code thay đổi.
   const resetPlayback = () => {
     runIdRef.current++
+    clearTimeout(autoTimerRef.current)
     setIsPlaying(false)
+    setIsPending(false)
+    setIsStale(false)
+    setNotice(null)
     setCurrentStepIndex(0)
     setRun(IDLE_RUN)
   }
@@ -152,6 +162,8 @@ function AlgorithmVisualizer({
   const handleChangeInput = (nextInput) => {
     resetPlayback()
     setInput(nextInput)
+    // Auto: đổi mảng / giá trị cần tìm thì chạy lại luôn với dữ liệu mới.
+    if (autoMode && !showResult && userCode[language].trim()) handleRun('auto', userCode[language], nextInput)
   }
 
   // Bản tối ưu có số bước khác nên phải quay về bước đầu.
@@ -168,35 +180,99 @@ function AlgorithmVisualizer({
   const handleChangeLanguage = (nextLanguage) => {
     // Step của đáp án giống nhau ở mọi ngôn ngữ nên giữ nguyên vị trí; code tự viết thì không.
     if (!showResult) resetPlayback()
-    setOpenedFile(null)
     setLanguage(nextLanguage)
   }
 
   const handleCodeChange = (value) => {
     if (showResult) return
-    // Project: chỉ lưu phần sinh viên viết (vd. class SLL trong main.py), không lưu phần chỉ đọc.
-    onUserCodeChange(language, project ? project.extractSll(value) : value)
-    if (run.status !== 'idle') resetPlayback()
+    const lineCountChanged = value.split('\n').length !== userCode[language].split('\n').length
+    onUserCodeChange(language, value)
+    if (!autoMode) {
+      if (run.status !== 'idle') resetPlayback()
+      return
+    }
+    // Auto: giữ hình cũ, chạy lại mỗi khi số dòng thay đổi (nhấn Enter, xóa dòng, dán nhiều dòng).
+    if (run.status !== 'idle') setIsStale(true)
+    if (lineCountChanged) {
+      clearTimeout(autoTimerRef.current)
+      autoTimerRef.current = setTimeout(() => handleRun('auto', value), AUTO_RUN_DELAY)
+    }
   }
 
-  const handleRun = async () => {
+  // Auto / Ctrl+Enter: hiện bước ứng với dòng con trỏ (lần cuối dòng đó chạy) hoặc vùng đang chọn.
+  const focusCursorLine = (result) => {
+    const { doc, selection } = cursorRef.current
+    const { index, label } = stepForSelection(result.steps, selection, doc, 'lineHighlighted')
+    if (index >= 0) {
+      setCurrentStepIndex(index)
+      setNotice(null)
+      return
+    }
+    // Không lỗi thì sau các step của sinh viên còn một bước kết quả (đúng / sai).
+    setCurrentStepIndex(result.error ? Math.max(result.steps.length - 1, 0) : result.steps.length)
+    setNotice(result.steps.length ? notRunYetNotice(label, 'có nằm trong nhánh / vòng lặp chưa chạy?') : null)
+  }
+
+  const handleRun = async (source = 'manual', codeToRun = userCode[language], runInput = input) => {
+    clearTimeout(autoTimerRef.current)
     const runId = ++runIdRef.current
     setIsPlaying(false)
-    setCurrentStepIndex(0)
-    setRun({ ...IDLE_RUN, status: 'running' })
-    // Mở lại file sinh viên viết để thấy dòng đang chạy.
-    setOpenedFile(null)
+    setIsPending(true)
+    const isLive = source === 'auto' || source === 'cursor'
+    if (!isLive) {
+      setNotice(null)
+      setCurrentStepIndex(0)
+      setRun({ ...IDLE_RUN, status: 'running' })
+    }
     const result = await runCode({
       algorithm: algorithm.id,
       language,
-      code: project ? project.runCode : userCode[language],
-      array: input.array,
-      target: input.target,
-      position: input.position,
+      code: codeToRun,
+      array: runInput.array,
+      target: runInput.target,
+      position: runInput.position,
     })
     if (runId !== runIdRef.current) return
+    setIsPending(false)
+    setIsStale(false)
+    if (!isLive) {
+      setRun({ ...result, status: 'done' })
+      setIsPlaying(true)
+      return
+    }
+    // Đang gõ dở (lỗi cú pháp, chưa chạy được dòng nào): giữ hình của lần chạy trước, chỉ báo lỗi.
+    if (result.steps.length === 0 && result.error) {
+      setRun((previous) =>
+        previous.steps.length > 0
+          ? { ...previous, error: result.error, keptPrevious: true }
+          : { ...result, status: 'done' },
+      )
+      return
+    }
     setRun({ ...result, status: 'done' })
-    setIsPlaying(true)
+    focusCursorLine(result)
+  }
+
+  const handleCursorLineChange = (line, { docChanged, doc, selection }) => {
+    cursorRef.current = { line, doc, selection }
+    if (selection.from !== selection.to) return
+    // Auto: bấm chuột vào một dòng đã chạy thì hiện lại thời điểm dòng đó chạy xong (lần cuối).
+    if (docChanged || !autoMode || showResult || isPlaying || isStale || run.status !== 'done') return
+    const index = lastStepAtLine(run.steps, line, 'lineHighlighted')
+    if (index >= 0) {
+      setCurrentStepIndex(index)
+      setNotice(null)
+    }
+  }
+
+  // Ctrl+Enter / nút "Tới con trỏ": hiện ngay bước của dòng con trỏ / vùng đang chọn. Code chưa đổi từ lần chạy
+  // trước thì chỉ nhảy tới bước đó; đã đổi thì chạy lại trước.
+  const handleRunAtCursor = (selection, doc) => {
+    if (showResult) return
+    if (selection) cursorRef.current = { ...cursorRef.current, selection, doc }
+    setIsPlaying(false)
+    if (run.status === 'done' && !isStale && run.steps.length) focusCursorLine(run)
+    else if (userCode[language].trim()) handleRun('cursor')
   }
 
   const handleTogglePlay = () => {
@@ -219,7 +295,9 @@ function AlgorithmVisualizer({
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4">
+    <div className="flex flex-1 flex-col gap-4" style={{ '--sticky-top': `${headerHeight}px` }}>
+      {/* Thanh điều khiển dính ở đầu màn hình khi cuộn trang để viết code. */}
+      <div ref={headerRef} className="sticky top-0 z-20 -mx-1 -mt-2 bg-slate-950 px-1 pt-2 pb-2">
       <header className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-700 bg-slate-900 p-3">
         <h1 className="mr-auto text-lg font-bold">{algorithm.title}</h1>
 
@@ -302,9 +380,13 @@ function AlgorithmVisualizer({
           Bước {Math.min(currentStepIndex, lastStepIndex) + 1}/{steps.length}
         </span>
       </header>
+      </div>
 
       <main className="grid flex-1 grid-cols-1 content-start items-start gap-4 md:grid-cols-2">
-        <div className="flex flex-col gap-4">
+        {/* Khung trực quan luôn nằm trong tầm nhìn khi cuộn trang để viết code: màn hình rộng thì dính bên
+            trái cạnh editor; màn hình hẹp (xếp dọc) thì dính ở đầu trang với chiều cao cố định, editor cuộn
+            bên dưới. */}
+        <div className="sticky top-(--sticky-top) z-10 -mx-1 flex h-[38vh] min-w-0 flex-col gap-4 overflow-y-auto bg-slate-950 px-1 pb-2 md:mx-0 md:h-auto md:max-h-[calc(100vh-var(--sticky-top)-1rem)] md:px-0 md:pb-0">
           {mode.renderArea(step, input, steps[shownStepIndex - 1])}
           <VariablesPanel
             step={steps[varStepIndex]}
@@ -315,50 +397,77 @@ function AlgorithmVisualizer({
         </div>
         <IDEPanel
           code={code}
-          files={project?.files}
-          activeFile={openedFile ?? project?.workFile}
-          onSelectFile={setOpenedFile}
-          workFile={project?.workFile}
-          protectedRange={showResult ? null : project?.protectedRange}
-          focusLine={project?.focusLine}
-          focusKey={`${algorithm.id}:${language}:${showResult}`}
-          currentLine={currentLine}
+          currentLine={isStale && !autoMode ? null : currentLine}
           language={language}
           setLanguage={handleChangeLanguage}
-          editable={!showResult && !isRunning}
+          editable={!showResult}
           onCodeChange={handleCodeChange}
+          onCursorLineChange={handleCursorLineChange}
+          onRunAtCursor={handleRunAtCursor}
+          // Màn hình hẹp: dính ngay dưới khung trực quan (cao 38vh); hai cột: dính dưới thanh điều khiển.
+          stickyClassName="top-[calc(var(--sticky-top)+38vh)] md:top-(--sticky-top)"
           errorLine={showResult ? null : (run.error?.line ?? null)}
           placeholder={`Viết hàm ${signature} ở đây...`}
           actions={
             <>
-              <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-300">
-                <input
-                  type="checkbox"
-                  checked={showResult}
-                  onChange={handleToggleShowResult}
-                  className="h-4 w-4 accent-emerald-400"
-                />
+              <ToggleChip
+                checked={showResult}
+                icon={Eye}
+                title="Xem code đáp án và các bước của nó"
+                onChange={handleToggleShowResult}
+              >
                 Show result
-              </label>
+              </ToggleChip>
+              {!showResult && (
+                <ToggleChip
+                  checked={autoMode}
+                  icon={Sparkles}
+                  title="Tự chạy lại mỗi khi bạn xuống dòng (Enter) và hiện bước của dòng vừa viết"
+                  onChange={(value) => {
+                    setAutoMode(value)
+                    if (value && userCode[language].trim()) handleRun('auto')
+                  }}
+                >
+                  Auto
+                </ToggleChip>
+              )}
               {!showResult && (
                 <button
                   type="button"
-                  onClick={handleRun}
-                  disabled={isRunning || !userCode[language].trim()}
-                  className="flex items-center gap-1.5 rounded-md bg-emerald-500 px-3 py-1 text-sm font-semibold text-slate-950 transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
+                  onClick={() => handleRunAtCursor()}
+                  disabled={!userCode[language].trim()}
+                  title="Chạy ngay và hiện bước của dòng con trỏ / vùng đang chọn (Ctrl+Enter)"
+                  className="flex h-7 shrink-0 items-center gap-1 rounded-md border border-slate-600 px-2 text-xs text-slate-300 transition-colors hover:border-emerald-400/60 hover:text-emerald-300 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  {isRunning ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Play className="h-4 w-4" />
-                  )}
+                  <TextCursorInput className="h-3.5 w-3.5" />
+                  Tới con trỏ
+                </button>
+              )}
+              {!showResult && (
+                <button
+                  type="button"
+                  onClick={() => handleRun('manual')}
+                  disabled={isRunning || !userCode[language].trim()}
+                  className="flex h-7 shrink-0 items-center gap-1 rounded-md bg-emerald-500 px-2.5 text-xs font-semibold text-slate-950 transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {isRunning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
                   Run
                 </button>
               )}
             </>
           }
         >
-          {!showResult && <RunConsole run={run} signature={signature} verdict={verdict} />}
+          {!showResult && (
+            <RunConsole
+              run={run}
+              signature={signature}
+              verdict={verdict}
+              autoMode={autoMode}
+              isPending={isPending}
+              isStale={isStale}
+              notice={notice}
+            />
+          )}
         </IDEPanel>
       </main>
 

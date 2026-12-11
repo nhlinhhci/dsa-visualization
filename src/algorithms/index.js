@@ -3,28 +3,14 @@ import { binarySearchComplexity, generateBinarySearchSteps } from './binarySearc
 import { bubbleSortComplexity, generateBubbleSortSteps } from './bubbleSort.js'
 import { generateInsertionSortSteps, insertionSortComplexity } from './insertionSort.js'
 import { generateLinearSearchSteps, linearSearchComplexity } from './linearSearch.js'
-import {
-  expectedList,
-  generateDeleteAtHeadSteps,
-  generateDeleteAtPositionSteps,
-  generateDeleteAtTailSteps,
-  generateDeleteValueSteps,
-  generateInsertAtHeadSteps,
-  generateInsertAtPositionSteps,
-  generateInsertAtTailSteps,
-  generateReverseListSteps,
-  generateTraverseSteps,
-  linkedListComplexity,
-} from './linkedList.js'
 import { generateMergeSortSteps, mergeSortComplexity } from './mergeSort.js'
 import { generateQuickSortSteps, quickSortComplexity } from './quickSort.js'
 import { generateSelectionSortSteps, selectionSortComplexity } from './selectionSort.js'
 
 // Danh sách thuật toán hiển thị trên menu. `generateSteps(array, { language, optimized, target })`
 // sinh step cho code đáp án; `optimizedComplexity` chỉ có ở thuật toán có bản tối ưu.
-// Thuật toán trên cấu trúc dữ liệu có thêm `group` (tiêu đề nhóm trong menu), `expected(values, target)`
-// (kết quả đúng để chấm), `targetLabel` (tên ô nhập giá trị) và `positionLabel` (tên ô nhập vị trí);
-// không có nhãn thì thao tác không cần giá trị / vị trí đó.
+// `sandbox: true`: không phải một thuật toán cố định mà là sandbox (SandboxVisualizer) — sinh viên tự viết
+// cả chương trình; `group` (nếu có) gom các mục vào một mục con trong menu.
 const definitions = [
   {
     id: 'bubbleSort',
@@ -79,104 +65,60 @@ const definitions = [
     generateSteps: generateBinarySearchSteps,
     complexity: binarySearchComplexity,
   },
+  // Cấu trúc dữ liệu: sandbox — sinh viên tự viết cả chương trình (class Node, class danh sách, main...).
   {
-    id: 'insertAtHead',
-    name: 'Insert at Head',
+    id: 'singlyLinkedList',
+    name: 'Singly Linked List',
     category: 'dataStructure',
-    group: 'Singly Linked List',
-    targetLabel: 'Giá trị chèn',
-    generateSteps: generateInsertAtHeadSteps,
-    expected: expectedList.insertAtHead,
-    complexity: linkedListComplexity.insertAtHead,
+    group: 'Linked List',
+    sandbox: true,
   },
   {
-    id: 'insertAtTail',
-    name: 'Insert at Tail',
+    id: 'doublyLinkedList',
+    name: 'Doubly Linked List',
     category: 'dataStructure',
-    group: 'Singly Linked List',
-    targetLabel: 'Giá trị chèn',
-    generateSteps: generateInsertAtTailSteps,
-    expected: expectedList.insertAtTail,
-    complexity: linkedListComplexity.insertAtTail,
+    group: 'Linked List',
+    sandbox: true,
   },
   {
-    id: 'insertAtPosition',
-    name: 'Insert at Position',
+    id: 'circularLinkedList',
+    name: 'Circular Linked List',
     category: 'dataStructure',
-    group: 'Singly Linked List',
-    targetLabel: 'Giá trị chèn',
-    positionLabel: 'Vị trí',
-    generateSteps: generateInsertAtPositionSteps,
-    expected: expectedList.insertAtPosition,
-    complexity: linkedListComplexity.insertAtPosition,
+    group: 'Linked List',
+    sandbox: true,
   },
+  // Đệ quy: sandbox, bên trái vẽ cây các lời gọi hàm thay cho bộ nhớ.
   {
-    id: 'deleteAtHead',
-    name: 'Delete at Head',
-    category: 'dataStructure',
-    group: 'Singly Linked List',
-    generateSteps: generateDeleteAtHeadSteps,
-    expected: expectedList.deleteAtHead,
-    complexity: linkedListComplexity.deleteAtHead,
-  },
-  {
-    id: 'deleteAtTail',
-    name: 'Delete at Tail',
-    category: 'dataStructure',
-    group: 'Singly Linked List',
-    generateSteps: generateDeleteAtTailSteps,
-    expected: expectedList.deleteAtTail,
-    complexity: linkedListComplexity.deleteAtTail,
-  },
-  {
-    id: 'deleteAtPosition',
-    name: 'Delete at Position',
-    category: 'dataStructure',
-    group: 'Singly Linked List',
-    positionLabel: 'Vị trí',
-    generateSteps: generateDeleteAtPositionSteps,
-    expected: expectedList.deleteAtPosition,
-    complexity: linkedListComplexity.deleteAtPosition,
-  },
-  {
-    id: 'deleteValue',
-    name: 'Delete by Value',
-    category: 'dataStructure',
-    group: 'Singly Linked List',
-    targetLabel: 'Giá trị xóa',
-    generateSteps: generateDeleteValueSteps,
-    expected: expectedList.deleteValue,
-    complexity: linkedListComplexity.deleteValue,
-  },
-  {
-    id: 'reverseList',
-    name: 'Reverse',
-    category: 'dataStructure',
-    group: 'Singly Linked List',
-    generateSteps: generateReverseListSteps,
-    expected: expectedList.reverseList,
-    complexity: linkedListComplexity.reverseList,
-  },
-  {
-    id: 'traverse',
-    name: 'Traversal',
-    category: 'dataStructure',
-    group: 'Singly Linked List',
-    generateSteps: generateTraverseSteps,
-    expected: expectedList.traverse,
-    complexity: linkedListComplexity.traverse,
+    id: 'recursion',
+    name: 'Recursion (đệ quy)',
+    category: 'recursion',
+    sandbox: true,
+    view: 'recursion',
   },
 ]
 
 export const algorithms = definitions.map((definition) => ({
   ...definition,
   // Tên hiển thị ở tiêu đề trang, kèm tên nhóm nếu có (vd. "Singly Linked List · Insert at Head").
-  title: definition.group ? `${definition.group} · ${definition.name}` : definition.name,
-  signatures: algorithmSpecs[definition.id].signatures,
+  // Tên đã chứa tên nhóm (vd. "Singly Linked List" trong nhóm "Linked List") thì không lặp lại nhóm.
+  title:
+    definition.group && !definition.name.includes(definition.group)
+      ? `${definition.group} · ${definition.name}`
+      : definition.name,
+  signatures: algorithmSpecs[definition.id]?.signatures,
 }))
 
+// Menu: mỗi mục lớn xổ ra danh sách; mục có `subcategories` (Algorithms) xổ ra các mục con, mỗi mục con lại xổ
+// sang phải danh sách thuật toán có `category` trùng id của nó.
 export const algorithmCategories = [
-  { id: 'sort', label: 'Sort Algorithms' },
-  { id: 'search', label: 'Search Algorithms' },
+  {
+    id: 'algorithms',
+    label: 'Algorithms',
+    subcategories: [
+      { id: 'sort', label: 'Sort Algorithms' },
+      { id: 'search', label: 'Search Algorithms' },
+      { id: 'recursion', label: 'Recursions' },
+    ],
+  },
   { id: 'dataStructure', label: 'Data Structures' },
 ]

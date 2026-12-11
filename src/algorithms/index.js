@@ -117,7 +117,7 @@ export const algorithmCategories = [
     subcategories: [
       { id: 'sort', label: 'Sort Algorithms' },
       { id: 'search', label: 'Search Algorithms' },
-      { id: 'recursion', label: 'Recursions' },
+      { id: 'recursion', label: 'Recursion' },
     ],
   },
   { id: 'dataStructure', label: 'Data Structures' },

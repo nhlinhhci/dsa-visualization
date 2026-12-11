@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronRight } from 'lucide-react'
 
-// Nút chọn một thuật toán trong danh sách xổ xuống.
-function AlgorithmItem({ algorithm, selectedId, onSelect }) {
+// Nút chọn một thuật toán trong danh sách xổ xuống (`label` thay cho tên thuật toán nếu có).
+function AlgorithmItem({ algorithm, label, selectedId, onSelect }) {
   const isSelected = algorithm.id === selectedId
   return (
     <button
@@ -16,22 +16,22 @@ function AlgorithmItem({ algorithm, selectedId, onSelect }) {
         isSelected ? 'font-semibold text-emerald-300' : 'text-slate-200'
       }`}
     >
-      {algorithm.name}
+      {label ?? algorithm.name}
     </button>
   )
 }
 
 // Các dòng trong danh sách xổ xuống của một mục lớn:
-//   - mục có `subcategories` (vd. Algorithms): mỗi mục con (Sort / Search / Recursions) là một dòng, xổ sang
-//     phải các thuật toán của nó;
+//   - mục có `subcategories` (vd. Algorithms): mỗi mục con (Sort / Search) là một dòng, xổ sang phải các thuật
+//     toán của nó; mục con chỉ có một thuật toán (Recursion) là một dòng bấm thẳng, mang tên của mục con;
 //   - mục khác: thuật toán không có `group` đứng riêng, thuật toán cùng group gom vào một mục con.
 function menuEntries(category, algorithms) {
   if (category.subcategories) {
-    return category.subcategories.map((sub) => ({
-      key: sub.id,
-      group: sub.label,
-      algorithms: algorithms.filter((algorithm) => algorithm.category === sub.id),
-    }))
+    return category.subcategories.map((sub) => {
+      const items = algorithms.filter((algorithm) => algorithm.category === sub.id)
+      if (items.length === 1) return { algorithm: items[0], label: sub.label }
+      return { key: sub.id, group: sub.label, algorithms: items }
+    })
   }
   return groupAlgorithms(algorithms.filter((algorithm) => algorithm.category === category.id))
 }
@@ -84,6 +84,7 @@ function AlgorithmMenu({ categories, algorithms, selectedId, onSelect }) {
                     <li key={entry.algorithm.id}>
                       <AlgorithmItem
                         algorithm={entry.algorithm}
+                        label={entry.label}
                         selectedId={selectedId}
                         onSelect={onSelect}
                       />

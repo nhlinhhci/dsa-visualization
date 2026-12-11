@@ -92,7 +92,7 @@ Giới hạn mỗi lượt chạy: 2000 bước, 15 giây. Code mẫu (khung tr�
 
 ### Recursion: sandbox đệ quy
 
-Mục **Algorithms → Recursions** là một sandbox như trên, nhưng bên trái vẽ **cây đệ quy**: mỗi lời gọi hàm là một hộp `tên(đối số)`, lời gọi con ở tầng dưới. Lời gọi đang chạy tô vàng, các lời gọi đang chờ con trả về có viền xanh, lời gọi đã xong tô xanh lá kèm giá trị trả về. Cây được dựng ở client từ call stack của từng step (`src/components/RecursionTree.jsx`), không cần tracer ghi thêm. Code mẫu: khung trống, giai thừa, Fibonacci, Tháp Hà Nội (`src/data/recursionTemplates.js`).
+Mục **Algorithms → Recursion** là một sandbox như trên, nhưng bên trái vẽ **cây đệ quy**: mỗi lời gọi hàm là một hộp `tên(đối số)`, lời gọi con ở tầng dưới. Lời gọi đang chạy tô vàng, các lời gọi đang chờ con trả về có viền xanh, lời gọi đã xong tô xanh lá kèm giá trị trả về. Cây được dựng ở client từ call stack của từng step (`src/components/RecursionTree.jsx`), không cần tracer ghi thêm. Code mẫu: khung trống, giai thừa, Fibonacci, Tháp Hà Nội (`src/data/recursionTemplates.js`).
 
 ## Scripts
 
